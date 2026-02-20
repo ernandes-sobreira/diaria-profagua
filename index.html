@@ -1,0 +1,1123 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Diárias — Preencher e Gerar PDF para Assinatura</title>
+
+  <!-- PDF-lib (gera PDF no navegador) -->
+  <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+
+  <style>
+    :root{
+      --bg:#0b1020;
+      --card:#111936;
+      --card2:#0f1731;
+      --text:#eaf0ff;
+      --muted:#b9c6ff;
+      --line:rgba(255,255,255,.14);
+      --good:#27e0a3;
+      --warn:#ffcc66;
+      --bad:#ff6b6b;
+      --btn:#2b57ff;
+      --btn2:#1f2b5a;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Cantarell,Noto Sans,sans-serif;
+      background: radial-gradient(1200px 700px at 20% 0%, rgba(43,87,255,.35), transparent 60%),
+                  radial-gradient(1000px 700px at 90% 20%, rgba(39,224,163,.18), transparent 55%),
+                  var(--bg);
+      color:var(--text);
+    }
+    header{
+      padding:18px 16px 8px;
+      max-width:1100px;
+      margin:0 auto;
+    }
+    h1{
+      margin:0;
+      font-size:20px;
+      letter-spacing:.2px;
+    }
+    .sub{
+      margin-top:6px;
+      color:var(--muted);
+      font-size:13px;
+      line-height:1.35;
+    }
+    .wrap{
+      max-width:1100px;
+      margin:0 auto;
+      padding:12px 16px 28px;
+      display:grid;
+      grid-template-columns: 1.1fr .9fr;
+      gap:14px;
+    }
+    @media (max-width: 980px){
+      .wrap{grid-template-columns:1fr}
+    }
+    .card{
+      background:linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.03));
+      border:1px solid var(--line);
+      border-radius:14px;
+      padding:14px;
+      box-shadow:0 10px 30px rgba(0,0,0,.25);
+      overflow:hidden;
+    }
+    .card h2{
+      margin:0 0 10px;
+      font-size:15px;
+      letter-spacing:.2px;
+    }
+    .grid{
+      display:grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap:10px;
+    }
+    .field{
+      grid-column: span 6;
+      display:flex;
+      flex-direction:column;
+      gap:6px;
+    }
+    .field.small{grid-column: span 3}
+    .field.full{grid-column: 1 / -1}
+    label{
+      font-size:12px;
+      color:var(--muted);
+    }
+    input, select, textarea{
+      width:100%;
+      padding:10px 10px;
+      border-radius:10px;
+      border:1px solid rgba(255,255,255,.14);
+      background:rgba(10,15,30,.55);
+      color:var(--text);
+      outline:none;
+    }
+    textarea{min-height:92px; resize:vertical}
+    input::placeholder, textarea::placeholder{color:rgba(233,240,255,.45)}
+    .row-actions{
+      display:flex;
+      gap:10px;
+      flex-wrap:wrap;
+      margin-top:10px;
+    }
+    button{
+      border:none;
+      border-radius:12px;
+      padding:10px 12px;
+      color:white;
+      background:var(--btn);
+      cursor:pointer;
+      font-weight:650;
+      letter-spacing:.2px;
+    }
+    button.secondary{background:var(--btn2); border:1px solid var(--line); font-weight:600}
+    button.danger{background:rgba(255,107,107,.22); border:1px solid rgba(255,107,107,.35)}
+    button:active{transform:translateY(1px)}
+    .hint{
+      color:var(--muted);
+      font-size:12px;
+      margin-top:8px;
+      line-height:1.35;
+    }
+
+    .table{
+      width:100%;
+      border-collapse:collapse;
+      overflow:hidden;
+      border-radius:12px;
+      border:1px solid var(--line);
+      background:rgba(10,15,30,.35);
+    }
+    .table th, .table td{
+      padding:10px 8px;
+      border-bottom:1px solid rgba(255,255,255,.10);
+      font-size:12px;
+      vertical-align:top;
+    }
+    .table th{
+      text-align:left;
+      color:var(--muted);
+      background:rgba(255,255,255,.04);
+      font-weight:700;
+    }
+    .table td input, .table td select{
+      padding:8px 8px;
+      border-radius:10px;
+      font-size:12px;
+    }
+    .table td .mini{
+      display:grid;
+      grid-template-columns:1fr 1fr;
+      gap:8px;
+    }
+    .pill{
+      display:inline-flex;
+      padding:6px 10px;
+      border-radius:999px;
+      border:1px solid var(--line);
+      background:rgba(255,255,255,.04);
+      color:var(--muted);
+      font-size:12px;
+      gap:8px;
+      align-items:center;
+    }
+    .totals{
+      display:grid;
+      grid-template-columns:1fr 1fr;
+      gap:10px;
+      margin-top:10px;
+    }
+    .kpi{
+      border:1px solid var(--line);
+      border-radius:12px;
+      padding:12px;
+      background:rgba(255,255,255,.04);
+    }
+    .kpi .t{color:var(--muted); font-size:12px}
+    .kpi .v{font-size:18px; font-weight:800; margin-top:6px}
+    .kpi .v.good{color:var(--good)}
+    .kpi .v.warn{color:var(--warn)}
+    .kpi .v.bad{color:var(--bad)}
+    .footer-note{
+      margin-top:10px;
+      font-size:12px;
+      color:var(--muted);
+      line-height:1.35;
+      border-top:1px dashed rgba(255,255,255,.18);
+      padding-top:10px;
+    }
+  </style>
+</head>
+
+<body>
+<header>
+  <h1>Solicitação de Pagamento de Diária(s) — Preencher → PDF para Assinatura</h1>
+  <div class="sub">
+    Preencha, confira o total, e clique em <b>Gerar PDF</b>. O PDF sai pronto para assinatura (coordenador/vice e beneficiado).<br/>
+    Campos e estrutura baseados no seu modelo (Processo, dados, A/B, justificativa, total e assinaturas). 1
+  </div>
+</header>
+
+<div class="wrap">
+
+  <!-- Coluna esquerda: Form -->
+  <section class="card">
+    <h2>1) Dados do beneficiado</h2>
+
+    <div class="grid" id="formTop">
+      <div class="field small">
+        <label>Processo Nº</label>
+        <input id="processo" placeholder="Ex: 3572/2024" />
+      </div>
+
+      <div class="field small">
+        <label>Mês de referência</label>
+        <input id="mesRef" placeholder="Ex: fevereiro" />
+      </div>
+
+      <div class="field small">
+        <label>Data do formulário</label>
+        <input id="dataForm" type="date" />
+      </div>
+
+      <div class="field full">
+        <label>Nome</label>
+        <input id="nome" placeholder="Nome completo" />
+      </div>
+
+      <div class="field">
+        <label>Unidade Universitária</label>
+        <input id="unidade" placeholder="Ex: Campus de Cáceres" />
+      </div>
+
+      <div class="field">
+        <label>Departamento</label>
+        <input id="departamento" placeholder="Ex: Ciências Biológicas" />
+      </div>
+
+      <div class="field small">
+        <label>Matrícula</label>
+        <input id="matricula" placeholder="Ex: 118188" />
+      </div>
+
+      <div class="field small">
+        <label>RG</label>
+        <input id="rg" placeholder="Ex: 1121670-0" />
+      </div>
+
+      <div class="field small">
+        <label>CPF</label>
+        <input id="cpf" placeholder="Somente números" />
+      </div>
+
+      <div class="field small">
+        <label>Banco</label>
+        <select id="banco">
+          <option value="Brasil">Brasil</option>
+          <option value="Caixa">Caixa</option>
+          <option value="Itaú">Itaú</option>
+          <option value="Bradesco">Bradesco</option>
+          <option value="Santander">Santander</option>
+          <option value="Nubank">Nubank</option>
+          <option value="Outro">Outro</option>
+        </select>
+      </div>
+
+      <div class="field small">
+        <label>Agência</label>
+        <input id="agencia" placeholder="Ex: 0184-8" />
+      </div>
+
+      <div class="field small">
+        <label>Conta Corrente</label>
+        <input id="conta" placeholder="Ex: 38109-8" />
+      </div>
+
+      <div class="field">
+        <label>Endereço Residencial (Rua)</label>
+        <input id="rua" placeholder="Ex: Rua dos Yunes" />
+      </div>
+
+      <div class="field small">
+        <label>Nº</label>
+        <input id="numero" placeholder="Ex: 311" />
+      </div>
+
+      <div class="field small">
+        <label>Complemento</label>
+        <input id="complemento" placeholder="Opcional" />
+      </div>
+
+      <div class="field small">
+        <label>Bairro</label>
+        <input id="bairro" placeholder="Ex: Massa Barro" />
+      </div>
+
+      <div class="field small">
+        <label>Cidade</label>
+        <input id="cidade" placeholder="Ex: Cáceres" />
+      </div>
+
+      <div class="field small">
+        <label>Estado</label>
+        <input id="estado" placeholder="Ex: MT" />
+      </div>
+
+      <div class="field small">
+        <label>CEP</label>
+        <input id="cep" placeholder="Opcional" />
+      </div>
+
+      <div class="field">
+        <label>E-mail</label>
+        <input id="email" placeholder="Ex: nome@unemat.br" />
+      </div>
+
+      <div class="field">
+        <label>Telefone</label>
+        <input id="telefone" placeholder="Ex: 65999999999" />
+      </div>
+
+      <div class="field full">
+        <label>Cargo/Função no projeto</label>
+        <input id="cargo" placeholder="Ex: Professor colaborador" />
+      </div>
+    </div>
+
+    <div class="row-actions">
+      <button class="secondary" id="btnLoadPreset">Carregar exemplo (seu modelo)</button>
+      <button class="secondary" id="btnSaveLocal">Salvar rascunho (local)</button>
+      <button class="secondary" id="btnLoadLocal">Carregar rascunho</button>
+      <button class="danger" id="btnClearLocal">Limpar rascunho</button>
+    </div>
+
+    <div class="hint">
+      Os valores fixos (diária inteira/meia) ficam em seleção mais abaixo, mas você pode editar manualmente se precisar.
+    </div>
+  </section>
+
+  <!-- Coluna direita: Totais e PDF -->
+  <aside class="card">
+    <h2>Resumo & PDF</h2>
+
+    <div class="grid">
+      <div class="field full">
+        <label>Valor da diária (com pernoite)</label>
+        <select id="valorDiaria">
+          <option value="380">Nacional (R$ 380,00)</option>
+          <option value="335">Modelo antigo (R$ 335,00)</option>
+          <option value="0">Outro (editar manualmente)</option>
+        </select>
+      </div>
+
+      <div class="field full" id="valorDiariaOutroWrap" style="display:none">
+        <label>Valor da diária (manual)</label>
+        <input id="valorDiariaOutro" type="number" step="0.01" placeholder="Ex: 420.00" />
+      </div>
+
+      <div class="field full">
+        <label>Valor da meia diária</label>
+        <select id="valorMeia">
+          <option value="190">Metade de 380 (R$ 190,00)</option>
+          <option value="167.5">Metade de 335 (R$ 167,50)</option>
+          <option value="0">Outro (editar manualmente)</option>
+        </select>
+      </div>
+
+      <div class="field full" id="valorMeiaOutroWrap" style="display:none">
+        <label>Valor da meia diária (manual)</label>
+        <input id="valorMeiaOutro" type="number" step="0.01" placeholder="Ex: 210.00" />
+      </div>
+    </div>
+
+    <div class="totals">
+      <div class="kpi">
+        <div class="t">Total A (Pernoite)</div>
+        <div class="v good" id="totalA">R$ 0,00</div>
+      </div>
+      <div class="kpi">
+        <div class="t">Total B (Meia)</div>
+        <div class="v warn" id="totalB">R$ 0,00</div>
+      </div>
+      <div class="kpi" style="grid-column:1/-1">
+        <div class="t">TOTAL A RECEBER (A + B)</div>
+        <div class="v" id="totalGeral">R$ 0,00</div>
+      </div>
+    </div>
+
+    <div class="row-actions">
+      <button id="btnGerarPDF">Gerar PDF para assinatura</button>
+      <button class="secondary" id="btnAbrirImpressao">Abrir versão para imprimir (A4)</button>
+    </div>
+
+    <div class="footer-note">
+      <b>Importante:</b> o PDF gerado é um “formulário limpo” para assinatura (sem rasuras). Confira datas/horas e total antes de assinar.
+    </div>
+  </aside>
+
+  <!-- Tabelas -->
+  <section class="card" style="grid-column:1/-1">
+    <h2>2) A) Diárias com pernoite</h2>
+    <div class="pill">Baseado no seu modelo (Saída/Retorno, destino, nº de diárias, total parcial). 2</div>
+
+    <table class="table" id="tblA">
+      <thead>
+        <tr>
+          <th style="width:180px">Saída da sede</th>
+          <th>Destino</th>
+          <th style="width:180px">Retorno à sede</th>
+          <th style="width:120px">Nº diárias</th>
+          <th style="width:140px">Total parcial</th>
+          <th style="width:60px"></th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+
+    <div class="row-actions">
+      <button class="secondary" id="btnAddA">+ Adicionar linha (A)</button>
+    </div>
+  </section>
+
+  <section class="card" style="grid-column:1/-1">
+    <h2>3) B) Meia diária</h2>
+    <div class="pill">Baseado no seu modelo (Saída/Chegada, destino, nº de meias, total parcial). 3</div>
+
+    <table class="table" id="tblB">
+      <thead>
+        <tr>
+          <th style="width:180px">Saída da sede</th>
+          <th>Destino</th>
+          <th style="width:180px">Chegada à sede</th>
+          <th style="width:120px">Nº meias</th>
+          <th style="width:140px">Total parcial</th>
+          <th style="width:60px"></th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+
+    <div class="row-actions">
+      <button class="secondary" id="btnAddB">+ Adicionar linha (B)</button>
+    </div>
+  </section>
+
+  <section class="card" style="grid-column:1/-1">
+    <h2>4) Justificativa e assinaturas</h2>
+
+    <div class="grid">
+      <div class="field full">
+        <label>Justificativa</label>
+        <textarea id="justificativa" placeholder="Escreva aqui a justificativa da solicitação..."></textarea>
+      </div>
+      <div class="field">
+        <label>Nome do Coordenador/Vice (apenas para aparecer no PDF)</label>
+        <input id="coordNome" placeholder="Nome do coordenador ou vice-coordenador" />
+      </div>
+      <div class="field">
+        <label>Nome do beneficiado (para aparecer na assinatura)</label>
+        <input id="benefAssina" placeholder="Nome para assinatura do beneficiado" />
+      </div>
+    </div>
+
+    <div class="hint">
+      No PDF, as assinaturas saem como linhas em branco (sem assinatura digital). 4
+    </div>
+  </section>
+
+</div>
+
+<script>
+  // ---------- util ----------
+  const BRL = (v) => {
+    const n = Number(v || 0);
+    return n.toLocaleString('pt-BR', { style:'currency', currency:'BRL' });
+  };
+  const num = (x) => {
+    const n = Number(String(x ?? '').replace(',', '.'));
+    return isFinite(n) ? n : 0;
+  };
+  const pad2 = (n) => String(n).padStart(2,'0');
+
+  function dateToBR(d){
+    if(!d) return '';
+    const [y,m,dd] = d.split('-');
+    return `${dd}/${m}/${y}`;
+  }
+
+  function nowISODate(){
+    const t = new Date();
+    const y = t.getFullYear();
+    const m = pad2(t.getMonth()+1);
+    const d = pad2(t.getDate());
+    return `${y}-${m}-${d}`;
+  }
+
+  function getValorDiaria(){
+    const sel = document.getElementById('valorDiaria').value;
+    if(sel === '0') return num(document.getElementById('valorDiariaOutro').value);
+    return num(sel);
+  }
+  function getValorMeia(){
+    const sel = document.getElementById('valorMeia').value;
+    if(sel === '0') return num(document.getElementById('valorMeiaOutro').value);
+    return num(sel);
+  }
+
+  // ---------- linhas A/B ----------
+  const state = {
+    A: [],
+    B: []
+  };
+
+  function addRow(kind, data){
+    const row = Object.assign({
+      outDate: '',
+      outTime: '',
+      destino: '',
+      inDate: '',
+      inTime: '',
+      qtd: 1
+    }, data || {});
+    state[kind].push(row);
+    renderTables();
+  }
+
+  function removeRow(kind, idx){
+    state[kind].splice(idx,1);
+    renderTables();
+  }
+
+  function renderTables(){
+    renderTable('A');
+    renderTable('B');
+    recalcTotals();
+  }
+
+  function renderTable(kind){
+    const tbody = document.querySelector(`#tbl${kind} tbody`);
+    tbody.innerHTML = '';
+
+    state[kind].forEach((r, idx) => {
+      const tr = document.createElement('tr');
+
+      // Saída
+      const tdOut = document.createElement('td');
+      tdOut.innerHTML = `
+        <div class="mini">
+          <input type="date" value="${r.outDate || ''}" data-k="${kind}" data-i="${idx}" data-f="outDate">
+          <input type="time" value="${r.outTime || ''}" data-k="${kind}" data-i="${idx}" data-f="outTime">
+        </div>`;
+      tr.appendChild(tdOut);
+
+      // Destino
+      const tdDest = document.createElement('td');
+      tdDest.innerHTML = `<input value="${escapeHtml(r.destino || '')}" placeholder="Ex: Cuiabá/MT" data-k="${kind}" data-i="${idx}" data-f="destino">`;
+      tr.appendChild(tdDest);
+
+      // Retorno/Chegada
+      const tdIn = document.createElement('td');
+      tdIn.innerHTML = `
+        <div class="mini">
+          <input type="date" value="${r.inDate || ''}" data-k="${kind}" data-i="${idx}" data-f="inDate">
+          <input type="time" value="${r.inTime || ''}" data-k="${kind}" data-i="${idx}" data-f="inTime">
+        </div>`;
+      tr.appendChild(tdIn);
+
+      // Qtd
+      const tdQtd = document.createElement('td');
+      tdQtd.innerHTML = `<input type="number" min="0" step="1" value="${Number(r.qtd ?? 0)}" data-k="${kind}" data-i="${idx}" data-f="qtd">`;
+      tr.appendChild(tdQtd);
+
+      // Total parcial
+      const tdTot = document.createElement('td');
+      const unit = (kind === 'A') ? getValorDiaria() : getValorMeia();
+      const partial = num(r.qtd) * unit;
+      tdTot.textContent = BRL(partial);
+      tr.appendChild(tdTot);
+
+      // Remover
+      const tdRm = document.createElement('td');
+      tdRm.innerHTML = `<button class="danger" title="Remover" data-rm="${kind}:${idx}">✕</button>`;
+      tr.appendChild(tdRm);
+
+      tbody.appendChild(tr);
+    });
+
+    // listeners de edição
+    tbody.querySelectorAll('input').forEach(inp => {
+      inp.addEventListener('input', (e) => {
+        const k = inp.dataset.k;
+        const i = Number(inp.dataset.i);
+        const f = inp.dataset.f;
+        if(!k || isNaN(i) || !f) return;
+        state[k][i][f] = inp.value;
+        recalcTotals();
+        // re-render só o total parcial (mais simples: re-render tabela)
+        renderTable(k);
+      });
+    });
+
+    // remover
+    tbody.querySelectorAll('button[data-rm]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const [k, i] = btn.dataset.rm.split(':');
+        removeRow(k, Number(i));
+      });
+    });
+  }
+
+  function recalcTotals(){
+    const unitA = getValorDiaria();
+    const unitB = getValorMeia();
+
+    const totalA = state.A.reduce((s,r)=> s + num(r.qtd)*unitA, 0);
+    const totalB = state.B.reduce((s,r)=> s + num(r.qtd)*unitB, 0);
+    const totalG = totalA + totalB;
+
+    document.getElementById('totalA').textContent = BRL(totalA);
+    document.getElementById('totalB').textContent = BRL(totalB);
+    const tG = document.getElementById('totalGeral');
+    tG.textContent = BRL(totalG);
+
+    // corzinha básica no total geral
+    tG.classList.remove('good','warn','bad');
+    if(totalG === 0) tG.classList.add('bad');
+    else if(totalB > 0) tG.classList.add('warn');
+    else tG.classList.add('good');
+  }
+
+  function escapeHtml(str){
+    return String(str)
+      .replaceAll('&','&amp;')
+      .replaceAll('<','&lt;')
+      .replaceAll('>','&gt;')
+      .replaceAll('"','&quot;')
+      .replaceAll("'","&#039;");
+  }
+
+  // ---------- rascunho ----------
+  function getFormData(){
+    const ids = [
+      'processo','mesRef','dataForm','nome','unidade','departamento','matricula','rg','cpf','banco','agencia','conta',
+      'rua','numero','complemento','bairro','cidade','estado','cep','email','telefone','cargo',
+      'valorDiaria','valorDiariaOutro','valorMeia','valorMeiaOutro',
+      'justificativa','coordNome','benefAssina'
+    ];
+    const obj = {};
+    ids.forEach(id => {
+      const el = document.getElementById(id);
+      obj[id] = el ? el.value : '';
+    });
+    obj.tables = state;
+    return obj;
+  }
+
+  function setFormData(obj){
+    if(!obj) return;
+    Object.entries(obj).forEach(([k,v]) => {
+      if(k === 'tables') return;
+      const el = document.getElementById(k);
+      if(el) el.value = v ?? '';
+    });
+    if(obj.tables){
+      state.A = Array.isArray(obj.tables.A) ? obj.tables.A : [];
+      state.B = Array.isArray(obj.tables.B) ? obj.tables.B : [];
+    }
+    toggleManualValueInputs();
+    renderTables();
+  }
+
+  function saveLocal(){
+    localStorage.setItem('diarias_draft_v1', JSON.stringify(getFormData()));
+    alert('Rascunho salvo no dispositivo.');
+  }
+  function loadLocal(){
+    const raw = localStorage.getItem('diarias_draft_v1');
+    if(!raw) return alert('Nenhum rascunho encontrado.');
+    setFormData(JSON.parse(raw));
+    alert('Rascunho carregado.');
+  }
+  function clearLocal(){
+    localStorage.removeItem('diarias_draft_v1');
+    alert('Rascunho removido.');
+  }
+
+  // ---------- valores manuais ----------
+  function toggleManualValueInputs(){
+    const vd = document.getElementById('valorDiaria').value === '0';
+    document.getElementById('valorDiariaOutroWrap').style.display = vd ? 'block' : 'none';
+    const vm = document.getElementById('valorMeia').value === '0';
+    document.getElementById('valorMeiaOutroWrap').style.display = vm ? 'block' : 'none';
+    renderTables();
+    recalcTotals();
+  }
+
+  document.getElementById('valorDiaria').addEventListener('change', toggleManualValueInputs);
+  document.getElementById('valorMeia').addEventListener('change', toggleManualValueInputs);
+  document.getElementById('valorDiariaOutro').addEventListener('input', ()=>{ renderTables(); recalcTotals(); });
+  document.getElementById('valorMeiaOutro').addEventListener('input', ()=>{ renderTables(); recalcTotals(); });
+
+  // ---------- preset (seu exemplo do doc) ----------
+  function loadPreset(){
+    setFormData({
+      processo: '3572/2024',
+      mesRef: 'fevereiro',
+      dataForm: '2026-02-09',
+      nome: 'Ernandes Sobreira Oliveira Junior',
+      unidade: 'Campus de Cáceres',
+      departamento: 'Ciências Biológicas',
+      matricula: '118188',
+      rg: '1121670-0',
+      cpf: '00838053114',
+      banco: 'Brasil',
+      agencia: '0184-8',
+      conta: '38109-8',
+      rua: 'Rua dos Yunes',
+      numero: '311',
+      complemento: '',
+      bairro: 'Massa Barro',
+      cidade: 'Cáceres',
+      estado: 'MT',
+      cep: '',
+      email: 'ernandes@unemat.br',
+      telefone: '65999323724',
+      cargo: 'Professor colaborador',
+      valorDiaria: '380',
+      valorDiariaOutro: '',
+      valorMeia: '190',
+      valorMeiaOutro: '',
+      justificativa:
+`Participar de reunião pedagógica do PROFÁgua que se realizará na cidade de Cuiabá, MT nos dias 27 e 28 de fevereiro. Durante a reunião serão abordados os temas relevantes às atividades a serem realizadas durante o ano de 2026.`,
+      coordNome: '',
+      benefAssina: 'Ernandes Sobreira Oliveira Junior',
+      tables: {
+        A: [
+          { outDate:'2026-02-27', outTime:'06:00', destino:'Cuiabá/MT', inDate:'2026-02-28', inTime:'12:00', qtd:2 }
+        ],
+        B: []
+      }
+    });
+  }
+
+  // ---------- impressão (A4) ----------
+  function openPrintView(){
+    const data = getFormData();
+    const w = window.open('', '_blank');
+    const unitA = getValorDiaria();
+    const unitB = getValorMeia();
+    const totalA = state.A.reduce((s,r)=> s + num(r.qtd)*unitA, 0);
+    const totalB = state.B.reduce((s,r)=> s + num(r.qtd)*unitB, 0);
+    const totalG = totalA + totalB;
+
+    const rowsA = state.A.map(r => `
+      <tr>
+        <td>${dateToBR(r.outDate)} ${r.outTime||''}</td>
+        <td>${escapeHtml(r.destino||'')}</td>
+        <td>${dateToBR(r.inDate)} ${r.inTime||''}</td>
+        <td style="text-align:center">${num(r.qtd)}</td>
+        <td style="text-align:right">${BRL(num(r.qtd)*unitA)}</td>
+      </tr>`).join('');
+
+    const rowsB = state.B.map(r => `
+      <tr>
+        <td>${dateToBR(r.outDate)} ${r.outTime||''}</td>
+        <td>${escapeHtml(r.destino||'')}</td>
+        <td>${dateToBR(r.inDate)} ${r.inTime||''}</td>
+        <td style="text-align:center">${num(r.qtd)}</td>
+        <td style="text-align:right">${BRL(num(r.qtd)*unitB)}</td>
+      </tr>`).join('');
+
+    w.document.write(`
+      <!doctype html><html><head><meta charset="utf-8"/>
+      <meta name="viewport" content="width=device-width,initial-scale=1"/>
+      <title>Diárias — Impressão</title>
+      <style>
+        body{font-family:Arial, sans-serif; margin:24px; color:#000}
+        h1{font-size:16px; margin:0 0 8px}
+        .muted{font-size:11px; color:#333}
+        .box{border:1px solid #000; padding:10px; margin-top:10px}
+        table{width:100%; border-collapse:collapse; font-size:11px}
+        th, td{border:1px solid #000; padding:6px; vertical-align:top}
+        th{background:#f2f2f2}
+        .sign{margin-top:18px; display:grid; grid-template-columns:1fr 1fr; gap:18px}
+        .line{border-top:1px solid #000; padding-top:6px; text-align:center; font-size:11px}
+        @media print{ button{display:none} }
+      </style></head><body>
+      <button onclick="window.print()">Imprimir</button>
+      <h1>SOLICITAÇÃO DE PAGAMENTO DE DIÁRIA(S)</h1>
+      <div class="muted">Processo Nº: ${escapeHtml(data.processo||'')} — Mês de referência: ${escapeHtml(data.mesRef||'')} — Data: ${dateToBR(data.dataForm||'')}</div>
+
+      <div class="box">
+        <b>Dados do beneficiado</b><br/>
+        Nome: ${escapeHtml(data.nome||'')}<br/>
+        Unidade: ${escapeHtml(data.unidade||'')} — Departamento: ${escapeHtml(data.departamento||'')}<br/>
+        Matrícula: ${escapeHtml(data.matricula||'')} — RG: ${escapeHtml(data.rg||'')} — CPF: ${escapeHtml(data.cpf||'')}<br/>
+        Banco: ${escapeHtml(data.banco||'')} — Agência: ${escapeHtml(data.agencia||'')} — Conta: ${escapeHtml(data.conta||'')}<br/>
+        Endereço: ${escapeHtml(data.rua||'')}, ${escapeHtml(data.numero||'')} ${escapeHtml(data.complemento||'')} — Bairro: ${escapeHtml(data.bairro||'')} — ${escapeHtml(data.cidade||'')}/${escapeHtml(data.estado||'')} — CEP: ${escapeHtml(data.cep||'')}<br/>
+        E-mail: ${escapeHtml(data.email||'')} — Telefone: ${escapeHtml(data.telefone||'')}<br/>
+        Cargo/Função no projeto: ${escapeHtml(data.cargo||'')}
+      </div>
+
+      <div class="box">
+        <b>A) Diárias com pernoite</b> — Valor da diária: ${BRL(unitA)}
+        <table style="margin-top:8px">
+          <thead><tr>
+            <th>Saída da sede</th><th>Destino</th><th>Retorno à sede</th><th>Nº diárias</th><th>Total parcial</th>
+          </tr></thead>
+          <tbody>${rowsA || '<tr><td colspan="5" style="text-align:center">—</td></tr>'}</tbody>
+        </table>
+      </div>
+
+      <div class="box">
+        <b>B) Meia diária</b> — Valor da meia diária: ${BRL(unitB)}
+        <table style="margin-top:8px">
+          <thead><tr>
+            <th>Saída da sede</th><th>Destino</th><th>Chegada à sede</th><th>Nº meias</th><th>Total parcial</th>
+          </tr></thead>
+          <tbody>${rowsB || '<tr><td colspan="5" style="text-align:center">—</td></tr>'}</tbody>
+        </table>
+      </div>
+
+      <div class="box">
+        <b>Total a receber (A + B):</b> ${BRL(totalG)}<br/>
+        <b>Justificativa:</b><br/>
+        <div style="white-space:pre-wrap; margin-top:6px">${escapeHtml(data.justificativa||'')}</div>
+      </div>
+
+      <div class="sign">
+        <div class="line">NOME E ASSINATURA DO COORDENADOR OU VICE-COORDENADOR<br/><span class="muted">${escapeHtml(data.coordNome||'')}</span></div>
+        <div class="line">NOME E ASSINATURA DO BENEFICIADO<br/><span class="muted">${escapeHtml(data.benefAssina||data.nome||'')}</span></div>
+      </div>
+
+      <div class="muted" style="margin-top:12px"><b>ATENÇÃO:</b> SÃO PROIBIDAS RASURAS NA PRESENTE SOLICITAÇÃO</div>
+
+      </body></html>
+    `);
+    w.document.close();
+  }
+
+  // ---------- PDF ----------
+  async function gerarPDF(){
+    const data = getFormData();
+
+    // Totais
+    const unitA = getValorDiaria();
+    const unitB = getValorMeia();
+    const totalA = state.A.reduce((s,r)=> s + num(r.qtd)*unitA, 0);
+    const totalB = state.B.reduce((s,r)=> s + num(r.qtd)*unitB, 0);
+    const totalG = totalA + totalB;
+
+    const { PDFDocument, StandardFonts } = PDFLib;
+    const pdfDoc = await PDFDocument.create();
+    const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
+    const fontB = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+
+    const page = pdfDoc.addPage([595.28, 841.89]); // A4
+    const { width, height } = page.getSize();
+
+    let y = height - 36;
+    const marginX = 36;
+    const lineH = 12;
+
+    const drawText = (txt, x, y, size=10, bold=false) => {
+      page.drawText(String(txt ?? ''), { x, y, size, font: bold ? fontB : font, color: PDFLib.rgb(0,0,0) });
+    };
+    const drawLine = (x1,y1,x2,y2) => {
+      page.drawLine({ start:{x:x1,y:y1}, end:{x:x2,y:y2}, thickness:1, color: PDFLib.rgb(0,0,0) });
+    };
+    const drawBox = (x,y,w,h) => {
+      page.drawRectangle({ x, y, width:w, height:h, borderWidth:1, borderColor: PDFLib.rgb(0,0,0) });
+    };
+
+    // Cabeçalho
+    drawText('SOLICITAÇÃO DE PAGAMENTO DE DIÁRIA(S)', marginX, y, 13, true); y -= 18;
+    drawText(`Processo Nº ${data.processo || ''}`, marginX, y, 10, true);
+    drawText(`Mês de referência: ${data.mesRef || ''}`, marginX+260, y, 10, false);
+    drawText(`Data: ${dateToBR(data.dataForm || '')}`, marginX+450, y, 10, false);
+    y -= 10;
+    drawLine(marginX, y, width-marginX, y); y -= 14;
+
+    // Dados do beneficiado (bloco)
+    drawText('DADOS DO BENEFICIADO', marginX, y, 11, true); y -= 10;
+    const boxTop = y;
+    const boxH = 148;
+    drawBox(marginX, boxTop - boxH, width - marginX*2, boxH);
+    let yy = boxTop - 14;
+
+    const line = (label, value, x, y, wMax=999) => {
+      const t = `${label} ${value || ''}`;
+      drawText(t.slice(0, 120), x, y, 9, false);
+    };
+
+    line('NOME:', data.nome, marginX+8, yy); yy -= lineH;
+    line('UNIDADE UNIVERSITÁRIA:', data.unidade, marginX+8, yy); yy -= lineH;
+    line('DEPARTAMENTO:', data.departamento, marginX+8, yy); yy -= lineH;
+
+    line('MATRÍCULA:', data.matricula, marginX+8, yy); 
+    line('RG:', data.rg, marginX+210, yy);
+    line('CPF:', data.cpf, marginX+350, yy); yy -= lineH;
+
+    line('BANCO:', data.banco, marginX+8, yy);
+    line('AGÊNCIA:', data.agencia, marginX+210, yy);
+    line('CONTA:', data.conta, marginX+350, yy); yy -= lineH;
+
+    line('ENDEREÇO:', `${data.rua || ''}, Nº ${data.numero || ''} ${data.complemento || ''}`, marginX+8, yy); yy -= lineH;
+    line('BAIRRO:', data.bairro, marginX+8, yy);
+    line('CIDADE/UF:', `${data.cidade || ''}/${data.estado || ''}`, marginX+260, yy);
+    line('CEP:', data.cep, marginX+450, yy); yy -= lineH;
+
+    line('E-MAIL:', data.email, marginX+8, yy); yy -= lineH;
+    line('TELEFONE:', data.telefone, marginX+8, yy); yy -= lineH;
+    line('CARGO/FUNÇÃO NO PROJETO:', data.cargo, marginX+8, yy); yy -= lineH;
+
+    y = boxTop - boxH - 18;
+
+    // A) Diárias com pernoite
+    drawText('A) DIÁRIAS COM PERNOITE', marginX, y, 11, true);
+    drawText(`— Valor de uma diária: ${BRL(unitA)}`, marginX+210, y, 10, false);
+    y -= 10;
+
+    const tableW = width - marginX*2;
+    const rowH = 16;
+    const headerH = 18;
+    const maxRowsA = 5; // cabe numa página
+    const tableHA = headerH + rowH*maxRowsA + 10;
+    drawBox(marginX, y - tableHA, tableW, tableHA);
+
+    // colunas
+    const cols = [140, 160, 140, 60, 75]; // soma 575 (aprox) dentro de tableW (~523)? ajusta proporcional:
+    const scale = tableW / cols.reduce((a,b)=>a+b,0);
+    const C = cols.map(v=>v*scale);
+    const x0 = marginX;
+    const x = [x0, x0+C[0], x0+C[0]+C[1], x0+C[0]+C[1]+C[2], x0+C[0]+C[1]+C[2]+C[3]];
+
+    let ty = y - 14;
+    drawText('Saída da sede', x0+6, ty, 9, true);
+    drawText('Destino', x[1]+6, ty, 9, true);
+    drawText('Retorno à sede', x[2]+6, ty, 9, true);
+    drawText('Nº', x[3]+6, ty, 9, true);
+    drawText('Total', x[4]+6, ty, 9, true);
+
+    // linhas verticais
+    let vx = x0;
+    for(let i=0;i<4;i++){
+      vx += C[i];
+      drawLine(vx, y - tableHA, vx, y);
+    }
+    // linha do header
+    drawLine(x0, y - headerH, x0+tableW, y - headerH);
+
+    // preencher linhas
+    let ry = y - headerH - 12;
+    const rowsA = state.A.slice(0, maxRowsA);
+    for(let i=0;i<maxRowsA;i++){
+      const r = rowsA[i];
+      if(r){
+        const out = `${dateToBR(r.outDate)} ${r.outTime||''}`.trim();
+        const inx = `${dateToBR(r.inDate)} ${r.inTime||''}`.trim();
+        const partial = num(r.qtd)*unitA;
+
+        drawText(out.slice(0,22), x0+6, ry, 9, false);
+        drawText((r.destino||'').slice(0,26), x[1]+6, ry, 9, false);
+        drawText(inx.slice(0,22), x[2]+6, ry, 9, false);
+        drawText(String(num(r.qtd)), x[3]+6, ry, 9, false);
+        drawText(BRL(partial), x[4]+6, ry, 9, false);
+      }
+      // linha horizontal
+      drawLine(x0, y - headerH - rowH*(i+1), x0+tableW, y - headerH - rowH*(i+1));
+      ry -= rowH;
+    }
+
+    // total A
+    drawText(`TOTAL A (Apenas pernoite): ${BRL(totalA)}`, marginX, y - tableHA - 14, 10, true);
+    y = y - tableHA - 30;
+
+    // B) Meia diária
+    drawText('B) MEIA DIÁRIA', marginX, y, 11, true);
+    drawText(`— Valor de meia diária: ${BRL(unitB)}`, marginX+210, y, 10, false);
+    y -= 10;
+
+    const maxRowsB = 5;
+    const tableHB = headerH + rowH*maxRowsB + 10;
+    drawBox(marginX, y - tableHB, tableW, tableHB);
+
+    // header
+    ty = y - 14;
+    drawText('Saída da sede', x0+6, ty, 9, true);
+    drawText('Destino', x[1]+6, ty, 9, true);
+    drawText('Chegada à sede', x[2]+6, ty, 9, true);
+    drawText('Nº', x[3]+6, ty, 9, true);
+    drawText('Total', x[4]+6, ty, 9, true);
+
+    // verticais e header line
+    vx = x0;
+    for(let i=0;i<4;i++){
+      vx += C[i];
+      drawLine(vx, y - tableHB, vx, y);
+    }
+    drawLine(x0, y - headerH, x0+tableW, y - headerH);
+
+    // linhas B
+    ry = y - headerH - 12;
+    const rowsB = state.B.slice(0, maxRowsB);
+    for(let i=0;i<maxRowsB;i++){
+      const r = rowsB[i];
+      if(r){
+        const out = `${dateToBR(r.outDate)} ${r.outTime||''}`.trim();
+        const inx = `${dateToBR(r.inDate)} ${r.inTime||''}`.trim();
+        const partial = num(r.qtd)*unitB;
+
+        drawText(out.slice(0,22), x0+6, ry, 9, false);
+        drawText((r.destino||'').slice(0,26), x[1]+6, ry, 9, false);
+        drawText(inx.slice(0,22), x[2]+6, ry, 9, false);
+        drawText(String(num(r.qtd)), x[3]+6, ry, 9, false);
+        drawText(BRL(partial), x[4]+6, ry, 9, false);
+      }
+      drawLine(x0, y - headerH - rowH*(i+1), x0+tableW, y - headerH - rowH*(i+1));
+      ry -= rowH;
+    }
+
+    drawText(`TOTAL B (Meia diária): ${BRL(totalB)}`, marginX, y - tableHB - 14, 10, true);
+    y = y - tableHB - 30;
+
+    // Total geral
+    drawText(`TOTAL A RECEBER (A + B): ${BRL(totalG)}`, marginX, y, 12, true);
+    y -= 16;
+
+    // Justificativa
+    drawText('JUSTIFICATIVA:', marginX, y, 11, true); y -= 12;
+    const justBoxH = 110;
+    drawBox(marginX, y - justBoxH, tableW, justBoxH);
+
+    const just = String(data.justificativa || '').replace(/\r/g,'');
+    const lines = wrapText(just, 92); // aprox
+    let jy = y - 14;
+    lines.slice(0, 8).forEach(L => { // cabe 8 linhas
+      drawText(L, marginX+8, jy, 9, false);
+      jy -= 12;
+    });
+
+    y = y - justBoxH - 16;
+
+    // Assinaturas
+    drawText('DE ACORDO:', marginX, y, 11, true); y -= 18;
+
+    const mid = marginX + tableW/2;
+    drawLine(marginX, y, mid-18, y);
+    drawLine(mid+18, y, marginX+tableW, y);
+
+    drawText('NOME E ASSINATURA DO COORDENADOR OU VICE-COORDENADOR', marginX, y-12, 8, false);
+    drawText('NOME E ASSINATURA DO BENEFICIADO', mid+18, y-12, 8, false);
+
+    if(data.coordNome){
+      drawText(data.coordNome.slice(0,40), marginX, y-26, 9, false);
+    }
+    const ben = (data.benefAssina || data.nome || '').slice(0,40);
+    if(ben){
+      drawText(ben, mid+18, y-26, 9, false);
+    }
+
+    // Rodapé
+    drawText('ATENÇÃO: SÃO PROIBIDAS RASURAS NA PRESENTE SOLICITAÇÃO', marginX, 26, 9, true);
+
+    // salvar / baixar
+    const pdfBytes = await pdfDoc.save();
+    const blob = new Blob([pdfBytes], { type: 'application/pdf' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    const baseName = (data.nome || 'diarias').split(' ')[0].toLowerCase();
+    a.download = `diarias_${baseName}_${(data.dataForm||nowISODate())}.pdf`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  // quebra texto simples para o PDF
+  function wrapText(text, maxChars){
+    const words = text.split(/\s+/).filter(Boolean);
+    const lines = [];
+    let line = '';
+    for(const w of words){
+      if((line + ' ' + w).trim().length <= maxChars){
+        line = (line + ' ' + w).trim();
+      } else {
+        if(line) lines.push(line);
+        line = w;
+      }
+    }
+    if(line) lines.push(line);
+    return lines.length ? lines : [''];
+  }
+
+  // ---------- listeners ----------
+  document.getElementById('btnAddA').addEventListener('click', ()=> addRow('A', {qtd:1}));
+  document.getElementById('btnAddB').addEventListener('click', ()=> addRow('B', {qtd:1}));
+
+  document.getElementById('btnSaveLocal').addEventListener('click', saveLocal);
+  document.getElementById('btnLoadLocal').addEventListener('click', loadLocal);
+  document.getElementById('btnClearLocal').addEventListener('click', clearLocal);
+  document.getElementById('btnLoadPreset').addEventListener('click', loadPreset);
+
+  document.getElementById('btnAbrirImpressao').addEventListener('click', openPrintView);
+  document.getElementById('btnGerarPDF').addEventListener('click', gerarPDF);
+
+  // set default date
+  document.getElementById('dataForm').value = nowISODate();
+
+  // iniciar com 1 linha A por padrão (pra ficar prático)
+  addRow('A', { qtd: 1 });
+
+  // primeira recalc
+  toggleManualValueInputs();
+</script>
+
+</body>
+</html>
